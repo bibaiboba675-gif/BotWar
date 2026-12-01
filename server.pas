@@ -1,6 +1,6 @@
 ﻿// BotWar v2 - сервер
 //==================================USES==================================
-uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, GraphWPF;
+uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, GraphWPF, Controls;
 //==================================CONSTS================================
 const
   GameCount = 4;
@@ -202,7 +202,7 @@ end;
 
 procedure SaveGame();
 begin
-  var g: TGame;
+  var g :=  new TGame;
 
   g.Field := board;
   g.Player1 := ActivePlayers[1];
@@ -405,6 +405,15 @@ end;
 //==================================MAIN==================================
 begin
   OnKeyDown := KeyDown;
+  window.Maximize();
+  var btnStart := Controls.Button(Window.Width*0.4,Window.Height*0.75,'Запустить',Window.Width*0.2,24);
+  btnStart.Height := 50;
+  btnStart.Click := () ->
+  begin
+    if BotCount >= 2 then
+      TournamentStarted := true;
+    btnstart.b.Visibility := System.Windows.visibility.Collapsed;
+  end;
   StartServer();
   SetLength(History, BotCount*(BotCount-1) div 2*GameCount);
   for var i := 1 to BotCount - 1 do
