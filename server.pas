@@ -3,6 +3,7 @@
 uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, GraphWPF, Controls;
 //==================================CONSTS================================
 const
+  TurnTimeoutMs = 2000;
   GameCount = 4;
   col1w = 0.1;
   col2w = 0.6;
@@ -350,12 +351,24 @@ begin
 end;
 
 
-function GetBotMove(id: integer; var row, col: integer): boolean;
+function GetBotMove(id: integer; var row, col: integer): integer; //1 норм все, 0 что то не то, -1 превышено время
 begin
-  var s1 := Players[id].Reader.ReadLine();
-  var s2 := Players[id].Reader.ReadLine();
+  Result := -1;
+  var timer := Stopwatch.StartNew();
 
-  result := integer.TryParse(s1, row) and integer.TryParse(s2, col);
+  var t1 := Players[id].Reader.ReadLineAsync(); //запускает ридлн, но ассинхронно, вообще ей пофиг на все
+  if not t1.Wait(TurnTimeoutMs) then exit;//ждет столько времени и если ниче так и не произошло тогда завершаем
+
+  var remaining := TurnTimeoutMs - integer(timer.ElapsedMilliseconds);
+  if remaining <= 0 then exit;
+
+  var t2 := Players[id].Reader.ReadLineAsync();
+  if not t2.Wait(remaining) then exit;
+
+  if timer.ElapsedMilliseconds > TurnTimeoutMs then exit;
+
+  Result := 0;
+  if integer.TryParse(t1.Result, row) and integer.TryParse(t2.Result, col) then Result := 1;
 end;
 
 procedure InitGame();
@@ -374,9 +387,17 @@ begin
     SendState(ActivePlayers[1], 'state'); // отправляем поле первому боту
     SendState(ActivePlayers[2], 'state'); // и второму
     
-    var correct := GetBotMove(ActivePlayers[FigTurn], row, col);
+    var status := GetBotMove(ActivePlayers[FigTurn], row, col);
+
+    if status = -1 then
+    begin
+      Writeln('Превышено время хода: ',
+        Players[ActivePlayers[FigTurn]].Name);
+      Result := -1;
+      exit;
+    end;
     
-    if not correct or not ApplyMove(row,col) then
+    if (status = 0) or not ApplyMove(row,col) then
     begin
       SendState(ActivePlayers[1], 'game_over');
       SendState(ActivePlayers[2], 'game_over');
