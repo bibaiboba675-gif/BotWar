@@ -4,7 +4,6 @@ uses System, System.IO, System.Net, System.Net.Sockets, System.Diagnostics, Grap
 //==================================CONSTS================================
 const
   GameCount = 4;
-  TurnTimeoutMs = 2000;
   col1w = 0.1;
   col2w = 0.6;
   col3w = 0.7;
@@ -153,6 +152,7 @@ begin
   DrawText(Window.Width*0.45, Window.Height*0.81, Window.Width*0.55, Window.Height*0.05, 'Время: ' + LastGameTime);
   DrawText(Window.Width*0.45, Window.Height*0.86, Window.Width*0.55, Window.Height*0.05, 'Длительность вычислений: ' + round(lastgameDuration).Tostring + 'мс');
 end;
+
 procedure DrawAll();
 begin
   Window.Maximize();
@@ -350,10 +350,12 @@ begin
 end;
 
 
-procedure GetBotMove(id: integer; var row, col: integer);
+function GetBotMove(id: integer; var row, col: integer): boolean;
 begin
-  row := StrToInt(players[id].Reader.ReadLine());
-  col := StrToInt(players[id].Reader.ReadLine());
+  var s1 := Players[id].Reader.ReadLine();
+  var s2 := Players[id].Reader.ReadLine();
+
+  result := integer.TryParse(s1, row) and integer.TryParse(s2, col);
 end;
 
 procedure InitGame();
@@ -372,16 +374,15 @@ begin
     SendState(ActivePlayers[1], 'state'); // отправляем поле первому боту
     SendState(ActivePlayers[2], 'state'); // и второму
     
-    GetBotMove(ActivePlayers[FigTurn], row, col); // ждем ход текущего бота
-
-    if not ApplyMove(row,col) then 
+    var correct := GetBotMove(ActivePlayers[FigTurn], row, col);
+    
+    if not correct or not ApplyMove(row,col) then
     begin
-      SendState(ActivePlayers[1], 'error');
-      SendState(ActivePlayers[2], 'error');
-      result := -1;
+      SendState(ActivePlayers[1], 'game_over');
+      SendState(ActivePlayers[2], 'game_over');
+      Result := 3 - FigTurn;
       exit;
     end;
-
 
     if CheckWin(col,row,FigTurn,WinCount) then
     begin
@@ -411,8 +412,11 @@ begin
   btnStart.Click := () ->
   begin
     if BotCount >= 2 then
+    begin
       TournamentStarted := true;
-    btnstart.b.Visibility := System.Windows.visibility.Collapsed;
+      btnstart.b.Visibility := System.Windows.visibility.Collapsed;
+    end;
+
   end;
   StartServer();
   SetLength(History, BotCount*(BotCount-1) div 2*GameCount);
@@ -475,5 +479,4 @@ begin
     ShowGame(HistoryCount-1);
     TournamentFinished := true;
   //===============================================
-
 end.
